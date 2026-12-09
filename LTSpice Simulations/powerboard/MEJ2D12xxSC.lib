@@ -1,0 +1,61 @@
+* Murata MEJ2 2 W, 5.2 kVDC isolated DC-DC (12 V in) - BEHAVIOURAL switching
+* models written for this project (NOT Murata models).  f_sw = 45 kHz.
+* Pin order:  +VIN  -VIN  +VOUT  0V  -VOUT     (SIP-7 pins 1 2 7 6 5)
+*
+* MEJ2D1209SC  +/-9 V, +/-111 mA : fitted 8.98 V @ 111 mA, eta 81 %, 9 % load reg.
+.subckt MEJ2D1209SC VINP VINN VOUTP COM VOUTN
+Cin   VINP VINN 0.47u Rser=50m
+Rq    VINP VINN 1.5k
+Vg1   g1 VINN PULSE(0 1 0     20n 20n 10.87u 22.222u)
+Vg2   g2 VINN PULSE(0 1 11.111u 20n 20n 10.87u 22.222u)
+S1    d1 VINN g1 VINN SPP
+S2    d2 VINN g2 VINN SPP
+Lp1   VINP d1  1m     Rser=1.8
+Lp2   d2   VINP 1m    Rser=1.8
+Ls1   sa   COM 705.6u Rser=3.5
+Ls2   COM  sb  705.6u Rser=3.5
+K1    Lp1 Lp2 Ls1 Ls2 0.998
+Rcore d1 d2 4.7k
+Rsn   d1 xs 100
+Csn   xs d2 470p
+D1    sa VOUTP DSCH
+D2    sb VOUTP DSCH
+D3    VOUTN sa DSCH
+D4    VOUTN sb DSCH
+Co1   VOUTP COM 1u Rser=20m
+Co2   COM VOUTN 1u Rser=20m
+Ciso  VINN COM 4p
+.model SPP  SW(Ron=0.35 Roff=10Meg Vt=0.5 Vh=0)
+.model DSCH D(Is=2u Rs=0.25 N=1.05 Cjo=30p BV=40)
+.ends MEJ2D1209SC
+
+* MEJ2D1205SC  +/-5 V, +/-200 mA : fitted 5.00 V @ 200 mA, eta 79 %, 9 % load reg.
+.subckt MEJ2D1205SC VINP VINN VOUTP COM VOUTN
+Cin   VINP VINN 0.47u Rser=50m
+Rq    VINP VINN 1.5k
+Vg1   g1 VINN PULSE(0 1 0     20n 20n 10.87u 22.222u)
+Vg2   g2 VINN PULSE(0 1 11.111u 20n 20n 10.87u 22.222u)
+S1    d1 VINN g1 VINN SPP
+S2    d2 VINN g2 VINN SPP
+Lp1   VINP d1  1m     Rser=1.4
+Lp2   d2   VINP 1m    Rser=1.4
+Ls1   sa   COM 230.4u Rser=1.0
+Ls2   COM  sb  230.4u Rser=1.0
+K1    Lp1 Lp2 Ls1 Ls2 0.998
+Rcore d1 d2 4.7k
+Rsn   d1 xs 100
+Csn   xs d2 470p
+D1    sa VOUTP DSCH
+D2    sb VOUTP DSCH
+D3    VOUTN sa DSCH
+D4    VOUTN sb DSCH
+Co1   VOUTP COM 1u Rser=20m
+Co2   COM VOUTN 1u Rser=20m
+Ciso  VINN COM 4p
+.model SPP  SW(Ron=0.35 Roff=10Meg Vt=0.5 Vh=0)
+.model DSCH D(Is=2u Rs=0.25 N=1.05 Cjo=30p BV=40)
+.ends MEJ2D1205SC
+
+* board-level part models used in the test benches
+.model SMAJ15A D(Is=1e-12 N=1.5 Rs=0.05 Cjo=1n BV=16.7 IBV=1m)
+.model LEDG    D(Is=3e-20 N=2 Rs=5 Cjo=20p)
