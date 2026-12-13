@@ -541,70 +541,116 @@ static uint32_t fix_quality(uint64_t ref)
 
 static void kv_na(fmt_t *f, const char *key) { fmt_kv_str(f, key, "na"); }
 
-void gps_format_fields(fmt_t *f, uint32_t t)
+void gps_fields(uint32_t t, gps_fields_t *o)
 {
-    int64_t whole;
-    double frac;
     const uint64_t ref = up_of(t);
-    const bool have_utc = gps_utc(t, &whole, &frac);
-    const uint32_t fix = fix_quality(ref);
     const bool gga = fresh(g.gga_have, g.gga_up, ref, GPS_FIX_MAX_AGE_S);
     const bool rmc = fresh(g.rmc_have, g.rmc_up, ref, GPS_FIX_MAX_AGE_S) && g.rmc_status == 'A';
-    const bool pos = fix > 0u && fresh(g.pos_have, g.pos_up, ref, GPS_FIX_MAX_AGE_S);
 
-    if (have_utc) { fmt_str(f, " utc="); gps_format_utc(f, whole, frac); }
-    else kv_na(f, "utc");
-    fmt_kv_u32(f, "fix", fix);
-    if (gga && g.gga_has_sats) fmt_kv_u32(f, "sats", g.gga_sats); else kv_na(f, "sats");
-    if (gga && g.gga_has_hdop) fmt_kv_fix(f, "hdop", g.gga_hdop, 2); else kv_na(f, "hdop");
-    if (pos) { fmt_kv_fix(f, "lat", g.pos_lat, 7); fmt_kv_fix(f, "lon", g.pos_lon, 7); }
-    else { kv_na(f, "lat"); kv_na(f, "lon"); }
-    if (gga && g.gga_has_alt && fix > 0u) fmt_kv_fix(f, "alt_m", g.gga_alt, 1); else kv_na(f, "alt_m");
-    if (rmc && g.rmc_has_speed) fmt_kv_fix(f, "spd_mps", g.rmc_speed_mps, 2); else kv_na(f, "spd_mps");
-    if (rmc && g.rmc_has_course) fmt_kv_fix(f, "cog_deg", g.rmc_course, 1); else kv_na(f, "cog_deg");
-    if (pos && have_utc) {
+    memset(o, 0, sizeof *o);
+    o->have_utc = gps_utc(t, &o->utc_whole, &o->utc_frac);
+    o->fix = fix_quality(ref);
+    o->have_sats = gga && g.gga_has_sats;
+    o->sats = g.gga_sats;
+    o->have_hdop = gga && g.gga_has_hdop;
+    o->hdop = g.gga_hdop;
+    o->have_pos = o->fix > 0u && fresh(g.pos_have, g.pos_up, ref, GPS_FIX_MAX_AGE_S);
+    o->lat = g.pos_lat;
+    o->lon = g.pos_lon;
+    o->have_alt = gga && g.gga_has_alt && o->fix > 0u;
+    o->alt_m = g.gga_alt;
+    o->have_speed = rmc && g.rmc_has_speed;
+    o->speed_mps = g.rmc_speed_mps;
+    o->have_course = rmc && g.rmc_has_course;
+    o->course_deg = g.rmc_course;
+    if (o->have_pos && o->have_utc) {
         /* the event's UTC second of the day minus the position's: positive = the position is older */
-        double age = (double)(whole % 86400) + frac - g.pos_sod;
+        double age = (double)(o->utc_whole % 86400) + o->utc_frac - g.pos_sod;
         if (age > 43200.0) age -= 86400.0;
         if (age < -43200.0) age += 86400.0;
-        fmt_kv_fix(f, "pos_age_s", age, 2);
-    } else {
-        kv_na(f, "pos_age_s");
+        o->have_pos_age = true;
+        o->pos_age_s = age;
     }
+}
+
+void gps_format_fields(fmt_t *f, uint32_t t)
+{
+    gps_fields_t o;
+    gps_fields(t, &o);
+    if (o.have_utc) { fmt_str(f, " utc="); gps_format_utc(f, o.utc_whole, o.utc_frac); }
+    else kv_na(f, "utc");
+    fmt_kv_u32(f, "fix", o.fix);
+    if (o.have_sats) fmt_kv_u32(f, "sats", o.sats); else kv_na(f, "sats");
+    if (o.have_hdop) fmt_kv_fix(f, "hdop", o.hdop, 2); else kv_na(f, "hdop");
+    if (o.have_pos) { fmt_kv_fix(f, "lat", o.lat, 7); fmt_kv_fix(f, "lon", o.lon, 7); }
+    else { kv_na(f, "lat"); kv_na(f, "lon"); }
+    if (o.have_alt) fmt_kv_fix(f, "alt_m", o.alt_m, 1); else kv_na(f, "alt_m");
+    if (o.have_speed) fmt_kv_fix(f, "spd_mps", o.speed_mps, 2); else kv_na(f, "spd_mps");
+    if (o.have_course) fmt_kv_fix(f, "cog_deg", o.course_deg, 1); else kv_na(f, "cog_deg");
+    if (o.have_pos_age) fmt_kv_fix(f, "pos_age_s", o.pos_age_s, 2); else kv_na(f, "pos_age_s");
+}
+
+void gps_stats(uint32_t now, gps_stats_t *o)
+{
+    double tps;
+    const uint64_t ref = up_of(now);
+
+    memset(o, 0, sizeof *o);
+    o->pps = g.n_pps;
+    o->have_pps = g.have_pps;
+    if (g.have_pps) o->pps_age_s = (double)(ref - g.pps_up) / (double)TICK_HZ;
+    o->have_clk = gps_clock(now, &tps, &o->clk_s);
+    if (o->have_clk) {
+        o->clk_ppm = (tps / (double)TICK_HZ - 1.0) * 1e6;
+        o->clk_age_s = (double)up_diff(ref, g.cal_up) / (double)TICK_HZ;
+    }
+    o->have_lag = g.labels > 0u;
+    o->lag_ms = g.lag_us / 1000u;
+    o->labels = g.labels;
+    o->utc_jumps = g.utc_jumps;
+    o->pps_bad = g.pps_bad;
+    o->pps_gaps = g.pps_gaps;
+    o->pps_missed = g.pps_missed;
+    o->rmc = g.n_rmc;
+    o->gga = g.n_gga;
+    o->bad_sum = g.bad_sum;
+    o->skipped = q.skipped;
+    o->dropped = q.dropped;
+    o->too_long = q.too_long;
+    o->pps_dropped = q.pps_dropped;
+    o->pps_lost = q.pps_lost;
 }
 
 void gps_format_status(fmt_t *f, uint32_t now)
 {
-    double tps;
-    uint32_t span;
-    const uint64_t ref = up_of(now);
-
+    gps_stats_t st;
+    gps_stats(now, &st);
     fmt_str(f, "GPS");
     gps_format_fields(f, now);
-    fmt_kv_u32(f, "pps", g.n_pps);
-    if (g.have_pps) fmt_kv_fix(f, "pps_age_s", (double)(ref - g.pps_up) / (double)TICK_HZ, 2);
+    fmt_kv_u32(f, "pps", st.pps);
+    if (st.have_pps) fmt_kv_fix(f, "pps_age_s", st.pps_age_s, 2);
     else kv_na(f, "pps_age_s");
-    if (gps_clock(now, &tps, &span)) {
-        fmt_kv_fix(f, "clk_ppm", (tps / (double)TICK_HZ - 1.0) * 1e6, 3);
-        fmt_kv_u32(f, "clk_s", span);
-        fmt_kv_fix(f, "clk_age_s", (double)up_diff(ref, g.cal_up) / (double)TICK_HZ, 1);
+    if (st.have_clk) {
+        fmt_kv_fix(f, "clk_ppm", st.clk_ppm, 3);
+        fmt_kv_u32(f, "clk_s", st.clk_s);
+        fmt_kv_fix(f, "clk_age_s", st.clk_age_s, 1);
     } else {
         kv_na(f, "clk_ppm");
         fmt_kv_u32(f, "clk_s", 0u);
         kv_na(f, "clk_age_s");
     }
-    if (g.labels) fmt_kv_u32(f, "lag_ms", g.lag_us / 1000u); else kv_na(f, "lag_ms");
-    fmt_kv_u32(f, "labels", g.labels);
-    fmt_kv_u32(f, "utc_jumps", g.utc_jumps);
-    fmt_kv_u32(f, "pps_bad", g.pps_bad);
-    fmt_kv_u32(f, "pps_gaps", g.pps_gaps);
-    fmt_kv_u32(f, "pps_missed", g.pps_missed);
-    fmt_kv_u32(f, "rmc", g.n_rmc);
-    fmt_kv_u32(f, "gga", g.n_gga);
-    fmt_kv_u32(f, "bad_sum", g.bad_sum);
-    fmt_kv_u32(f, "skipped", q.skipped);
-    fmt_kv_u32(f, "dropped", q.dropped);
-    fmt_kv_u32(f, "too_long", q.too_long);
-    fmt_kv_u32(f, "pps_dropped", q.pps_dropped);
-    fmt_kv_u32(f, "pps_lost", q.pps_lost);
+    if (st.have_lag) fmt_kv_u32(f, "lag_ms", st.lag_ms); else kv_na(f, "lag_ms");
+    fmt_kv_u32(f, "labels", st.labels);
+    fmt_kv_u32(f, "utc_jumps", st.utc_jumps);
+    fmt_kv_u32(f, "pps_bad", st.pps_bad);
+    fmt_kv_u32(f, "pps_gaps", st.pps_gaps);
+    fmt_kv_u32(f, "pps_missed", st.pps_missed);
+    fmt_kv_u32(f, "rmc", st.rmc);
+    fmt_kv_u32(f, "gga", st.gga);
+    fmt_kv_u32(f, "bad_sum", st.bad_sum);
+    fmt_kv_u32(f, "skipped", st.skipped);
+    fmt_kv_u32(f, "dropped", st.dropped);
+    fmt_kv_u32(f, "too_long", st.too_long);
+    fmt_kv_u32(f, "pps_dropped", st.pps_dropped);
+    fmt_kv_u32(f, "pps_lost", st.pps_lost);
 }

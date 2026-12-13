@@ -52,6 +52,29 @@ bool gps_clock(uint32_t t, double *ticks_per_s, uint32_t *span_s);
 /* UTC of TIM2 count t as whole seconds since 1970-01-01 and a fraction in [0, 1). */
 bool gps_utc(uint32_t t, int64_t *whole, double *frac);
 
+/* What the GPS knows about an event at TIM2 count t (each have_ flag false when unknown or stale). */
+typedef struct {
+    bool have_utc;
+    int64_t utc_whole;          /* seconds since 1970-01-01 */
+    double utc_frac;
+    uint32_t fix;               /* 0 none, 1 GPS, 2 differential */
+    bool have_sats, have_hdop, have_pos, have_alt, have_speed, have_course, have_pos_age;
+    uint32_t sats;
+    double hdop, lat, lon, alt_m, speed_mps, course_deg;
+    double pos_age_s;           /* how much older the position is than utc */
+} gps_fields_t;
+void gps_fields(uint32_t t, gps_fields_t *out);
+
+/* The pulse, clock and sentence counters, as the gps command reports them. */
+typedef struct {
+    uint32_t pps;
+    bool have_pps, have_clk, have_lag;
+    double pps_age_s, clk_ppm, clk_age_s;
+    uint32_t clk_s, lag_ms, labels, utc_jumps, pps_bad, pps_gaps, pps_missed, rmc, gga, bad_sum, skipped,
+             dropped, too_long, pps_dropped, pps_lost;
+} gps_stats_t;
+void gps_stats(uint32_t now, gps_stats_t *out);
+
 /* Report fields for an event at TIM2 count t: " utc= fix= sats= hdop= lat= lon= alt_m= spd_mps= cog_deg=
  * pos_age_s=", each "na" when unknown. */
 void gps_format_fields(fmt_t *f, uint32_t t);

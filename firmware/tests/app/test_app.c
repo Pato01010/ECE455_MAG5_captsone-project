@@ -4,7 +4,7 @@
  * now also makes the record (a decay plus noise) and the comparator's edges. Checked: the command
  * parser, every report line and its units (A_mV, B_nT with the shielded-proton ratio, minus_fit_nT),
  * the fit and Path A through the whole chain, run and its stop after three missed transfers, abort,
- * and the dump framing. With a simulated GPS (a pulse every true second, GGA and RMC after it, the MCU
+ * the dump framing, and B1 (a shot when idle, an abort when busy, its debounce). With a simulated GPS (a pulse every true second, GGA and RMC after it, the MCU
  * clock fast by a known amount): the corrected and raw frequencies, the SHOT line's UTC and position.
  */
 #include <math.h>
@@ -36,6 +36,10 @@ bool plat_clock_ready(void) { return true; }
 const char *plat_silicon(void) { return "X"; }
 const char *plat_watchdog_mode(void) { return "runs_when_halted"; }
 int plat_emu(const char *mode) { (void)mode; return 0; }
+static bool pins_ok_sim = true;     /* false: the Nucleo reads as rev E's sockets, this build is straight */
+const char *plat_pin_map(void) { return "straight"; }
+const char *plat_seating(void) { return pins_ok_sim ? "straight" : "rev_E_mirror"; }
+bool plat_pins_ok(void) { return pins_ok_sim; }
 
 /* ---- a simulated GPS: the pulse of true second k at t_first + k x tps, GGA and RMC 150 / 200 ms later ---- */
 static struct {
@@ -168,6 +172,48 @@ static int count(const char *needle)
     return c;
 }
 
+/* B1 as the main loop sees it: its level on one pass, at the simulated time */
+static void b1(bool pressed) { app_button(pressed, F.now); }
+
+/* B1 released for BUTTON_REARM_US: the next press counts */
+static void b1_released(void)
+{
+    b1(false);
+    F.now += BUTTON_REARM_US * TICKS_PER_US;
+    b1(false);
+}
+
+/* key=value pairs in the output: an '=' right after a letter or digit (a table's "1 V = 1 A" is not one) */
+static int kv_pairs(void)
+{
+    int c = 0;
+    for (size_t i = 1; i < out_len; i++) {
+        const char p = out[i - 1];
+        if (out[i] == '=' && ((p >= 'a' && p <= 'z') || (p >= 'A' && p <= 'Z') || (p >= '0' && p <= '9'))) c++;
+    }
+    return c;
+}
+
+/* Lines that end in a space */
+static int trailing_spaces(void)
+{
+    int c = 0;
+    for (size_t i = 1; i < out_len; i++)
+        if ((out[i] == '\r' || out[i] == '\n') && out[i - 1] == ' ') c++;
+    return c;
+}
+
+/* The longest line in the output, in characters (line endings not counted). */
+static int longest_line(void)
+{
+    int best = 0, cur = 0;
+    for (size_t i = 0; i < out_len; i++) {
+        if (out[i] == '\n') { if (cur > best) best = cur; cur = 0; }
+        else if (out[i] != '\r') cur++;
+    }
+    return cur > best ? cur : best;
+}
+
 static scenario_t sc;
 
 static void reset(void)
@@ -182,6 +228,9 @@ static void reset(void)
     out_len = 0;
     out[0] = '\0';
     app_init(3250u, "power-on");
+    type("output data");                /* the checks below read the key=value lines; the tables have their own */
+    out_len = 0;
+    out[0] = '\0';
 }
 
 int main(void)
@@ -396,6 +445,296 @@ int main(void)
     type("run 2 1 gap=4000");
     type("frobnicate");
     CHECK(count("ERR") == 5, "5 errors expected, got %d", count("ERR"));
+
+    /* Unknown options, overlong lines and too many words are refused, and nothing starts (0.2.1) */
+    reset();
+    type("shot 0.05 tunned");               /* a typo: would have been an untuned shot */
+    type("dry 0.05 tuned [dump]");          /* help-text brackets typed */
+    type("run 3 0.05 [gap=5]");             /* the console session of 2026-11-13: the gap was dropped */
+    type("run 3 0.05 tuned gap=5 x");
+    type("shot 0.05 tuned dump dump dump dump dump dump dump dump");   /* 11 words */
+    {
+        char lng[140];
+        memset(lng, 0, sizeof lng);
+        strcpy(lng, "shot 0.05 ");
+        memset(lng + strlen(lng), ' ', 100);            /* pushes "tuned" past the 95-character buffer */
+        strcat(lng, "tuned");
+        type(lng);
+    }
+    settle();
+    CHECK(count("ERR unknown option: tunned (options: tuned dump, without brackets)") == 1,
+          "a misspelt option was not refused");
+    CHECK(count("ERR unknown option: [dump]") == 1, "a bracketed option was not refused");
+    CHECK(count("ERR unknown option: [gap=5] (options: tuned dump gap=<s>, without brackets)") == 1,
+          "a bracketed gap was not refused");
+    CHECK(count("ERR unknown option: x ") == 1, "a stray word after valid run options was not refused");
+    CHECK(count("ERR too many words") == 1, "11 words were not refused");
+    CHECK(count("ERR line too long") == 1, "an overlong line was not refused");
+    CHECK(count("ERR") == 6, "6 errors expected, got %d", count("ERR"));
+    CHECK(count("SHOT id=") == 0 && count("DONE id=") == 0, "a refused command started a shot");
+
+    /* The same commands written correctly still run, and the line after a refused one is read afresh */
+    reset();
+    type("shot 0.05 tunned");
+    type("dry 0.05 tuned");
+    settle();
+    CHECK(count("ERR") == 1, "only the misspelt command should be refused (%d errors)", count("ERR"));
+    CHECK(count("SHOT id=1 mode=dry tuned=1") == 1, "the correct command after a refused one did not run");
+    reset();
+    type("run 2 0.05 tuned gap=0");
+    for (int i = 0; i < 10; i++) {
+        settle();
+        F.now += 1000000u * TICKS_PER_US;
+        app_poll();
+    }
+    CHECK(count("ERR") == 0, "a valid run was refused");
+    CHECK(count("DONE id=") == 2, "the valid run made %d shots, expected 2", count("DONE id="));
+
+    /* ---- B1 (0.2.3): idle, a press starts one shot like the last shot or run; busy, it aborts ---- */
+    printf("B1\n");
+
+    /* After a reset: 3 s untuned. A press before B1 has been released for 50 ms is ignored; bounce right
+     * after the press neither aborts the shot nor starts another; a press still held at reset does nothing. */
+    reset();
+    sc.fid_amp = 735.0;  sc.fid_f_hz = f_true;  sc.fid_t2_s = 1.0;  sc.noise_codes = 23.0;  sc.hyst_codes = 8.0;
+    type("status");
+    CHECK(field("STATUS", "button_tpol_s") == 3.0 && field("STATUS", "button_tuned") == 0.0, "STATUS after a reset");
+    b1(true);                           /* held through the reset */
+    F.now += 1000000u * TICKS_PER_US;
+    b1(true);
+    b1(false);
+    b1(true);                           /* released for 0 ms: too soon */
+    CHECK(count("BUTTON") == 0, "a press held through reset, or after less than 50 ms released, counted");
+    b1_released();
+    b1(true);                           /* counts */
+    b1(false);  b1(true);  b1(false);  b1(true);    /* contact bounce */
+    for (int i = 0; i < 100 && fake_advance(); i++) b1(true);  /* held during the shot */
+    settle();
+    out[out_len] = '\0';
+    CHECK(count("BUTTON shot tpol_s=3.000 tuned=0") == 1, "the button shot line (%d BUTTON)", count("BUTTON"));
+    CHECK(count("SHOT id=1 mode=shot tuned=0 tpol_s=3.000 result=ok") == 1 && count("SHOT id=") == 1,
+          "the button shot: one 3 s untuned shot, result ok");
+    CHECK(count("FIT id=1") == 1 && count("DONE id=1") == 1 && count("DUMP") == 0, "button shot: FIT, DONE, no dump");
+    CHECK(count("ABORT") == 0, "bounce or a held press aborted the button shot");
+    if (count("SHOT id=1 mode=shot tuned=0 tpol_s=3.000 result=ok") != 1) printf("%s", out);
+
+    /* A typed shot sets what B1 repeats; dry and a refused shot do not; a run does (tuned included) */
+    reset();
+    type("shot 0.05 tuned");
+    settle();
+    type("dry 2");
+    settle();
+    type("shot 9");                     /* refused: out of range */
+    b1(false);
+    b1_released();
+    b1(true);
+    settle();
+    type("status");
+    CHECK(count("BUTTON shot tpol_s=0.050 tuned=1") == 1 && count("SHOT id=3 mode=shot tuned=1 tpol_s=0.050") == 1,
+          "B1 after shot 0.05 tuned, dry 2 and a refused shot 9");
+    CHECK(field("STATUS", "button_tpol_s") == 0.05 && field("STATUS", "button_tuned") == 1.0, "STATUS after shot 0.05 tuned");
+    reset();
+    type("shot 0.05");
+    settle();
+    type("run 2 0.1 tuned gap=0");
+    for (int i = 0; i < 5; i++) { settle(); F.now += 1000u * TICKS_PER_US; app_poll(); }
+    b1(false);
+    b1_released();
+    b1(true);
+    settle();
+    CHECK(count("DONE id=") == 4 && count("BUTTON shot tpol_s=0.100 tuned=1") == 1
+          && count("SHOT id=4 mode=shot tuned=1 tpol_s=0.100") == 1, "B1 after run 2 0.1 tuned: one shot, not a run");
+
+    /* A press during a shot aborts it, and starts nothing */
+    reset();
+    type("shot 3");
+    b1(false);
+    {
+        const uint32_t t0 = F.now;
+        while (F.now - t0 < 100000u * TICKS_PER_US && fake_advance()) {}
+    }
+    CHECK(app_shot_running(), "the shot should still be running");
+    b1_released();
+    b1(true);
+    settle();
+    CHECK(count("ABORT requested") == 1 && count("reason=user_abort") == 1, "B1 during a shot: abort");
+    CHECK(count("BUTTON") == 0 && count("SHOT id=") == 1, "B1 during a shot started another");
+
+    /* A press in a run's gap stops the run; the next press is a single shot of it */
+    reset();
+    type("run 3 0.05");
+    settle();                           /* shot 1 done, the 1 s gap begins */
+    b1(false);
+    b1_released();
+    b1(true);
+    for (int i = 0; i < 5; i++) { F.now += 1000000u * TICKS_PER_US; app_poll(); settle(); }
+    CHECK(count("RUN stopped: abort") == 1 && count("DONE id=") == 1 && count("BUTTON") == 0,
+          "B1 in a run's gap: the run should stop after 1 shot (%d)", count("DONE id="));
+    b1(false);
+    b1_released();
+    b1(true);
+    for (int i = 0; i < 5; i++) { F.now += 1000000u * TICKS_PER_US; app_poll(); settle(); }
+    CHECK(count("BUTTON shot tpol_s=0.050 tuned=0") == 1 && count("DONE id=") == 2, "B1 after the stopped run");
+    /* the abort command in a gap says so too */
+    reset();
+    type("run 3 0.05");
+    settle();
+    type("abort");
+    for (int i = 0; i < 5; i++) { F.now += 1000000u * TICKS_PER_US; app_poll(); settle(); }
+    CHECK(count("RUN stopped: abort") == 1 && count("DONE id=") == 1, "abort in a run's gap");
+
+    /* ---- The readable tables (0.2.4): the output after every reset ---- */
+    printf("Tables\n");
+    {
+        char bn[64], fhz[64];
+        /* A good tuned shot with the GPS: the same numbers as the data lines, in words */
+        reset();
+        gsim_start(25.0, 18.0);
+        sc.fid_amp = 735.0;  sc.fid_f_hz = f_true / (1.0 + 25e-6);  sc.fid_t2_s = 1.0;  sc.fid_phase = 0.7;
+        sc.noise_codes = 23.0;  sc.hyst_codes = 8.0;
+        type("shot 3 tuned");
+        settle();
+        text("FIT", "B_nT", bn, sizeof bn);
+        text("FIT", "f_Hz", fhz, sizeof fhz);
+        reset();
+        gsim_start(25.0, 18.0);
+        sc.fid_amp = 735.0;  sc.fid_f_hz = f_true / (1.0 + 25e-6);  sc.fid_t2_s = 1.0;  sc.fid_phase = 0.7;
+        sc.noise_codes = 23.0;  sc.hyst_codes = 8.0;
+        type("output table");
+        CHECK(count("Output: readable tables") == 1, "output table: no reply");
+        out_len = 0;
+        type("shot 3 tuned");
+        settle();
+        out[out_len] = '\0';
+        printf("%s", out);
+        CHECK(strstr(out, "Shot 1: real shot, 3.000 s polarization, tuned") && strstr(out, "Result: OK, a usable recording"),
+              "table: title / result");
+        CHECK(bn[0] && strstr(out, bn) && fhz[0] && strstr(out, fhz),
+              "table: the field %s nT or the frequency %s Hz of the data lines is missing", bn, fhz);
+        CHECK(strstr(out, "from the GPS, +25.000 ppm over 16 s of pulses") && strstr(out, "43.0712345 N, 89.4012345 W"),
+              "table: clock correction / position");
+        CHECK(strstr(out, "Receive relay let go (1 ms after relay on)") && strstr(out, "K1 back at rest") &&
+              strstr(out, "Comparator estimate (Path A)") && strstr(out, "End of shot 1."), "table: rows");
+        CHECK(count(" yes") >= 7 && count(" NO") == 0, "table: a healthy shot should pass every check (%d yes, %d NO)",
+              count(" yes"), count(" NO"));
+        CHECK(kv_pairs() == 0 && trailing_spaces() == 0 && count("DONE") == 0,
+              "table: key=value names leaked into the table");
+        CHECK(longest_line() <= 100, "table: a line of %d characters", longest_line());
+
+        /* Today's bench: the polarization board without the receive relay board. Stops at the let-go check. */
+        reset();
+        sc.m.release_step_mv = 0.0f;
+        sc.m.pick_step_mv = 0.0f;
+        type("output table");
+        out_len = 0;
+        type("shot 0.05");
+        settle();
+        out[out_len] = '\0';
+        printf("%s", out);
+        CHECK(strstr(out, "Result: STOPPED") && strstr(out, "Reason: the receive relay did not let go"),
+              "no relay board: result / reason");
+        CHECK(strstr(out, "Receive relay let go (1 ms after relay on)") && count(" NO") == 1 && count("not run") >= 4,
+              "no relay board: the let-go row should say NO and the later checks not run");
+        CHECK(strstr(out, "Timing, ms after the relay command rose (the gate never came on)") &&
+              strstr(out, "none: no complete recording") && strstr(out, "no data: not connected"),
+              "no relay board: timing / measurement / GPS");
+        CHECK(longest_line() <= 100 && kv_pairs() == 0 && trailing_spaces() == 0,
+              "no relay board: %d characters, %d key=value, %d trailing spaces", longest_line(), kv_pairs(),
+              trailing_spaces());
+
+        /* No feedback at all */
+        reset();
+        sc.m.xfer_dead = true;
+        type("output table");
+        out_len = 0;
+        type("shot 0.05");
+        settle();
+        out[out_len] = '\0';
+        CHECK(strstr(out, "Reason: no relay feedback before the shot") && strstr(out, "it never rose"),
+              "xfer dead: reason / timing");
+
+        /* A dry run: nothing moves; currents expected near 0 */
+        reset();
+        type("output table");
+        out_len = 0;
+        type("dry 0.05");
+        settle();
+        out[out_len] = '\0';
+        CHECK(strstr(out, "Shot 1: dry run, 0.050 s polarization, untuned") && strstr(out, "Result: dry run finished")
+              && strstr(out, "about 0 A (dry run)"), "dry run table");
+
+        /* B1, status, gps, config, self-test */
+        reset();
+        type("output table");
+        out_len = 0;
+        b1(false);
+        b1_released();
+        b1(true);
+        settle();
+        out[out_len] = '\0';
+        CHECK(count("B1 pressed: one shot, 3.000 s polarization, untuned") == 1 && count("BUTTON") == 0, "B1 table line");
+        out_len = 0;
+        type("status");
+        type("gps");
+        type("config");
+        type("selftest");
+        out[out_len] = '\0';
+        printf("%s", out);
+        CHECK(strstr(out, "The B1 button starts") && strstr(out, "one 3.000 s shot, untuned")
+              && strstr(out, "crystal (HSE)") && strstr(out, "Shots since the reset"), "status table");
+        CHECK(strstr(out, "GPS now") && strstr(out, "Pulses (PPS) received") && strstr(out, "Problems counted"),
+              "gps table");
+        CHECK(strstr(out, "Coil current abort above (1 mV = 1 mA)") && strstr(out, "42.57638474 Hz/uT"), "config table");
+        CHECK(count("Self-test:") == 1 && strstr(out, "Signal to noise 6.7") && count("FIT FAILED") == 0, "self-test table");
+        CHECK(kv_pairs() == 0 && trailing_spaces() == 0, "status, gps, config, self-test: %d key=value, %d trailing spaces",
+              kv_pairs(), trailing_spaces());
+        CHECK(longest_line() <= 100, "status, gps, config, self-test: a line of %d characters", longest_line());
+        out_len = 0;
+        type("output frob");
+        type("output data");
+        type("status");
+        out[out_len] = '\0';
+        CHECK(count("ERR usage: output table | data") == 1 && count("OUTPUT data") == 1
+              && strstr(out, "STATUS fw=" FW_VERSION), "output data and back");
+
+        /* The banner after a reset is the table */
+        out_len = 0;
+        app_init(3250u, "reset-pin");
+        out[out_len] = '\0';
+        CHECK(strstr(out, "MAGNETOMETER firmware " FW_VERSION) && strstr(out, "the reset button or the ST-LINK")
+              && strstr(out, "Pin map (this build)") && count("WARN pins") == 0 && kv_pairs() == 0, "banner: %s", out);
+
+        /* The pin map and the seating disagree (a straight build in rev E's mirrored sockets, or the reve build
+         * anywhere else): real shots, typed or from B1, are refused; a dry run is not; status and the banner say so */
+        reset();
+        pins_ok_sim = false;
+        type("shot 0.05");
+        b1(false);
+        b1_released();
+        b1(true);
+        settle();
+        type("status");
+        out[out_len] = '\0';
+        CHECK(count("ERR pins: this build is for straight sockets, but the Nucleo reads as in rev E's mirrored") == 2
+              && count("SHOT id=") == 0 && strstr(out, " pins=straight seating=rev_E_mirror pins_ok=0"),
+              "pins disagree: %s", out);
+        out_len = 0;
+        type("dry 0.05");
+        settle();
+        out[out_len] = '\0';
+        CHECK(count("SHOT id=1 mode=dry") == 1 && count("ERR pins") == 0, "pins disagree: the dry run is refused");
+        out_len = 0;
+        type("output table");
+        type("status");
+        out[out_len] = '\0';
+        CHECK(strstr(out, "refused: the pin map and the seating disagree") && longest_line() <= 100,
+              "pins disagree: status table (longest line %d)", longest_line());
+        out_len = 0;
+        app_init(3250u, "power-on");
+        out[out_len] = '\0';
+        CHECK(count("WARN pins") == 1 && longest_line() <= 100, "pins disagree: banner (longest line %d)", longest_line());
+        pins_ok_sim = true;
+    }
 
     printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;

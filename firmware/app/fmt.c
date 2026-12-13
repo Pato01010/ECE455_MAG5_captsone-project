@@ -26,6 +26,11 @@ void fmt_str(fmt_t *f, const char *s)
     while (*s) put(f, *s++);
 }
 
+void fmt_pad_to(fmt_t *f, uint32_t col)
+{
+    do put(f, ' '); while (f->len < col && f->len + 1u < f->cap);
+}
+
 static void put_u64(fmt_t *f, uint64_t v, int min_digits)
 {
     char d[24];

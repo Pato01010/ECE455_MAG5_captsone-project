@@ -2,7 +2,8 @@
 mag.py - talk to the magnetometer firmware over the Nucleo's ST-LINK virtual COM port.
 
   py -3.14 tools/mag.py ports                         list serial ports
-  py -3.14 tools/mag.py term                          interactive terminal (Ctrl+C to quit)
+  py -3.14 tools/mag.py term                          interactive terminal (Ctrl+C to quit): the board's
+                                                      readable tables ("output data" there for key=value lines)
   py -3.14 tools/mag.py cmd "shot 3 tuned dump"       one command; prints the report; with "dump",
                                                       saves the record and refits it in Python
   py -3.14 tools/mag.py cmd "run 100 3 tuned gap=0" --csv survey.csv
@@ -34,7 +35,7 @@ except ImportError:  # pragma: no cover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-REPORT_KEYS = ("SHOT", "CHECK", "TIME", "FIT", "PATHA", "SELFTEST", "STATUS", "CONFIG", "ERR", "ABORT", "RUN",
+REPORT_KEYS = ("SHOT", "CHECK", "TIME", "FIT", "PATHA", "SELFTEST", "STATUS", "CONFIG", "ERR", "ABORT", "RUN", "BUTTON",
                "CLOCK", "MAGNETOMETER", "GPS", "NMEA")
 
 # One survey row per shot: (CSV column, report line, key). "na" where the firmware had no value.
@@ -127,9 +128,18 @@ def python_refit(rec, fs):
 
 def cmd(ser, line, out_dir, timeout, csv_path=None):
     """Send one command. A shot's report ends with DONE; anything else ends after 0.5 s of quiet.
-    With csv_path, each finished shot appends one row (CSV_COLUMNS)."""
+    With csv_path, each finished shot appends one row (CSV_COLUMNS). The board is switched to its
+    key=value lines ("output data") for the command and back to its readable tables at the end."""
     ser.reset_input_buffer()
+    ser.write(b"output data\r\n")
     ser.write((line.strip() + "\r\n").encode("ascii"))
+    try:
+        return _cmd_lines(ser, line, out_dir, timeout, csv_path)
+    finally:
+        ser.write(b"output table\r\n")
+
+
+def _cmd_lines(ser, line, out_dir, timeout, csv_path):
     words = line.split()
     expect_shot = bool(words) and words[0] in ("shot", "dry", "run")
     shots_left = int(words[1]) if words and words[0] == "run" and len(words) > 1 else 1
@@ -141,7 +151,7 @@ def cmd(ser, line, out_dir, timeout, csv_path=None):
             ln = read_line(ser, deadline if expect_shot else min(deadline, time.time() + 0.5))
         except TimeoutError:
             break
-        if not ln:
+        if not ln or ln == "OUTPUT data":
             continue
         if ln.startswith("DUMP"):
             kv, rec, edges, pre, post = read_dump(ser, ln, deadline)

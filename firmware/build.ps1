@@ -1,5 +1,5 @@
 # Build the firmware with the tools in STM32CubeCLT (nothing to install).
-#   powershell -ExecutionPolicy Bypass -File build.ps1 [release|debug|tcxo]
+#   powershell -ExecutionPolicy Bypass -File build.ps1 [release|debug|tcxo|reve]
 param([string]$Preset = "release")
 
 $clt = if ($env:CUBECLT_ROOT) { $env:CUBECLT_ROOT } else { "C:\ST\STM32CubeCLT_1.21.0" }

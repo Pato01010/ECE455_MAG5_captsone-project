@@ -11,6 +11,24 @@
 #include "stm32g4xx.h"
 
 /* ---- Control lines (all held LOW by pull-downs on the boards in reset) ------------------------- */
+/* MAG_REV_E_SOCKETS (CMake, the `reve` preset): the Nucleo seated in the acquisition rev E carrier, whose J1/J2
+ * footprints are mirrored, so each row's two pins land on swapped pads (HANDOFF item 77). Pads 1-4 of J2 are
+ * swapped here instead of on the board: TUNE <-> BLANK2 and GATE <-> RLY. The other rev E signals are moved by
+ * cut traces and wires (acquisition_rev_E/README.md "Rev E bodge"). Rev F and later, a bare Nucleo, or a Nucleo
+ * wired pin for pin to rev E's sockets: OFF. board_seating() checks which one the Nucleo sits in. */
+#ifndef MAG_REV_E_SOCKETS
+#define MAG_REV_E_SOCKETS 0
+#endif
+#if MAG_REV_E_SOCKETS
+#define TUNE_PORT       GPIOC   /* CN7-2 on rev E's J2 pad 1, bus 15: HIGH = tuning bank across the coil */
+#define TUNE_PIN        11u
+#define BLANK2_PORT     GPIOC   /* CN7-1 on rev E's J2 pad 2, bus 16: HIGH holds the front end's gain stage */
+#define BLANK2_PIN      10u
+#define GATE_PORT       GPIOD   /* CN7-4 on rev E's J2 pad 3, bus 17: polarization gate */
+#define GATE_PIN        2u
+#define RLY_PORT        GPIOC   /* CN7-3 on rev E's J2 pad 4, bus 18: polarization K1, and K_XFER's release */
+#define RLY_PIN         12u
+#else
 #define TUNE_PORT       GPIOC   /* CN7-1,  bus 15: HIGH = tuning bank across the coil */
 #define TUNE_PIN        10u
 #define BLANK2_PORT     GPIOC   /* CN7-2,  bus 16: HIGH holds the front end's gain stage */
@@ -19,6 +37,18 @@
 #define GATE_PIN        12u
 #define RLY_PORT        GPIOD   /* CN7-4,  bus 18: polarization K1, and the front end's K_XFER release */
 #define RLY_PIN         2u
+#endif
+
+/* ---- Seating check: which carrier the Nucleo sits in ---------------------------------------------- */
+/* PB7 (CN7-21) and PC7 (CN10-19), pulled up, both spare. In rev E's mirrored sockets they sit on GND pads (J2 pad
+ * 22, J1 pad 20) and read LOW; on rev F, a bare Nucleo or jumper wires they float HIGH. One low and one high is a
+ * bad contact. A real shot needs the check to agree with MAG_REV_E_SOCKETS (app.c start_shot). */
+#define SEAT_A_PORT     GPIOB
+#define SEAT_A_PIN      7u
+#define SEAT_B_PORT     GPIOC
+#define SEAT_B_PIN      7u
+typedef enum { SEAT_STRAIGHT, SEAT_REV_E_MIRROR, SEAT_UNSURE } seating_t;
+seating_t board_seating(void);          /* reads the two pins now */
 
 /* ---- Inputs ------------------------------------------------------------------------------------ */
 #define REC_PORT        GPIOA   /* CN7-28, bus 9 (BP_OUT): ADC1_IN1, the record */
@@ -64,16 +94,15 @@
 #define GPS_TX_PIN      4u
 #define GPS_UART_AF     7u
 #define PPS_PORT        GPIOB   /* D3 (CN9-4; also CN10-31): TIM2_CH2, AF1, the GPS's PPS. PB3 also goes to
-                                   the ST-LINK's SWO input (SB15), unused. Pulled down: a bare Nucleo sees none */
+                                   the ST-LINK's SWO input (SB15), unused. Pulled UP, never down: the NEO-F10N's
+                                   TIMEPULSE is tied inside to its SAFEBOOT_N through 1 kohm, and a low there at
+                                   power-up starts it in safeboot, with no NMEA (integration manual
+                                   UBXDOC-963802114 R04, 1.3.1 and 3.2.2.3; 0.2.0's pull-down did exactly that on
+                                   the bench, 2026-11-14). A bare Nucleo reads a steady high: no rising edge */
 #define PPS_PIN         3u
 #define PPS_AF          1u
 #ifndef MAG_GPS_TX
 #define MAG_GPS_TX      0
-#endif
-
-/* Rev C stacks only: PB7 (CN7-21, bus 19) enabled the old power board's -5 V_A. Rev E leaves it spare. */
-#ifndef MAG_N5_SHDN_PB7
-#define MAG_N5_SHDN_PB7 0
 #endif
 
 /* ---- Clock ------------------------------------------------------------------------------------- */
@@ -114,7 +143,8 @@ void board_write(const char *s, uint32_t n);
 int board_read_char(void);              /* -1 if none */
 
 /* Analog and timing (hw.c). HardFault_Handler in hw.c writes GATE/TUNE/RLY through hard-coded GPIOC/GPIOD
- * BSRR addresses (it may not use the stack): a pin change here needs a change there; the build checks it. */
+ * BSRR addresses (it may not use the stack), one version per MAG_REV_E_SOCKETS: a pin change here needs a change
+ * there; the build checks it. */
 void hw_init(void);
 uint32_t hw_vref_mv(void);              /* VREF+ from VREFINT and its factory calibration */
 

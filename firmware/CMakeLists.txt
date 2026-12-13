@@ -1,6 +1,6 @@
 # Magnetometer control-subsystem firmware: STM32G474RE on the NUCLEO-G474RE.
 #
-#   powershell -File build.ps1            (release; or: build.ps1 debug, build.ps1 tcxo)
+#   powershell -File build.ps1            (release; or: build.ps1 debug, build.ps1 tcxo, build.ps1 reve)
 #   powershell -File flash.ps1            (needs the Nucleo on USB)
 
 cmake_minimum_required(VERSION 3.20)
@@ -8,9 +8,9 @@ project(magnetometer_fw C ASM)
 
 set(MAG_HSE_HZ 24000000 CACHE STRING "HSE frequency in Hz: the Nucleo's crystal, or the TCXO")
 option(MAG_HSE_BYPASS "TCXO on OSC_IN: HSE in bypass (Nucleo SB28 fitted, SB25/SB26 removed)" OFF)
-option(MAG_N5_SHDN_PB7 "Rev C power board only: drive PB7 (N5_SHDN) high at boot" OFF)
 set(MAG_VCP_BAUD 115200 CACHE STRING "Console baud rate on the ST-LINK virtual COM port")
 option(MAG_GPS_TX "Drive USART1_TX (PC4, D1) to the GPS; off: the firmware only listens" OFF)
+option(MAG_REV_E_SOCKETS "Nucleo seated in acquisition rev E's mirrored sockets: TUNE/BLANK2 and GATE/RLY swapped" OFF)
 
 set(CMAKE_C_FLAGS_RELEASE "-O2 -g")
 set(CMAKE_C_FLAGS_DEBUG "-Og -g3")
@@ -22,6 +22,7 @@ add_executable(magnetometer
     app/gps.c
     app/noise.c
     app/patha.c
+    app/table.c
     app/shot.c
     app/xfer.c
     app/xfer_model.c
@@ -42,9 +43,9 @@ target_compile_definitions(magnetometer PRIVATE
     STM32G474xx
     HSE_VALUE=${MAG_HSE_HZ}u
     MAG_HSE_BYPASS=$<BOOL:${MAG_HSE_BYPASS}>
-    MAG_N5_SHDN_PB7=$<BOOL:${MAG_N5_SHDN_PB7}>
     MAG_VCP_BAUD=${MAG_VCP_BAUD}u
     MAG_GPS_TX=$<BOOL:${MAG_GPS_TX}>
+    MAG_REV_E_SOCKETS=$<BOOL:${MAG_REV_E_SOCKETS}>
     MAG_TARGET=1
     $<$<CONFIG:Debug>:MAG_DEBUG_BUILD=1>)
 

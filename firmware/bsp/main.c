@@ -43,6 +43,26 @@ void plat_kick(void) { board_watchdog_kick(); }
 bool plat_clock_ready(void) { return !board_clock_lost_peek(); }
 const char *plat_silicon(void) { return board_silicon(); }
 const char *plat_watchdog_mode(void) { return board_watchdog_mode(); }
+const char *plat_pin_map(void) { return MAG_REV_E_SOCKETS ? "rev_E_swap" : "straight"; }
+
+const char *plat_seating(void)
+{
+    switch (board_seating()) {
+    case SEAT_REV_E_MIRROR: return "rev_E_mirror";
+    case SEAT_STRAIGHT: return "straight";
+    default: return "unsure";
+    }
+}
+
+/* A real shot drives GATE_CMD and RLY_CMD: the build's pin map must match the sockets the Nucleo sits in, or the
+ * gate and relay commands land on each other's lines. The emulator runs on a bare Nucleo (nothing reads them). */
+bool plat_pins_ok(void)
+{
+    const seating_t s = board_seating();
+    if (emu_on()) return true;
+    if (s == SEAT_UNSURE) return false;
+    return (s == SEAT_REV_E_MIRROR) == (MAG_REV_E_SOCKETS != 0);
+}
 
 /* VREF+ sets every voltage the firmware reads, the I_SENSE trip point included: refuse a reading that
  * cannot be the Nucleo's reference. */
@@ -83,11 +103,11 @@ int main(void)
     hw_init();
     board_gps_init();
     uint32_t vref_mv = plat_vref_mv();
-    hw_set(OUT_BLANK2, true);   /* idle: BLANK2 holds the front end's gain stage */
+    if (plat_pins_ok())         /* the wrong pin map would put BLANK2's idle high on TUNE */
+        hw_set(OUT_BLANK2, true);   /* idle: BLANK2 holds the front end's gain stage */
     board_watchdog_start();
     app_init(vref_mv, cause);
 
-    bool btn_prev = board_button();
     uint32_t led_at = hw_now();
     bool led = false;
 
@@ -108,9 +128,7 @@ int main(void)
         app_poll();
         emu_poll();
 
-        bool btn = board_button();
-        if (btn && !btn_prev) app_button();
-        btn_prev = btn;
+        app_button(board_button(), hw_now());   /* B1: one shot when idle, abort when busy */
 
         /* LD2: on during a shot, a slow blink when idle */
         if (app_shot_running()) {

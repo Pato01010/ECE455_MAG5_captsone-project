@@ -1,5 +1,5 @@
 # Program the Nucleo over its ST-LINK (USB) and reset it.
-#   powershell -ExecutionPolicy Bypass -File flash.ps1 [release|debug|tcxo]
+#   powershell -ExecutionPolicy Bypass -File flash.ps1 [release|debug|tcxo|reve]
 param([string]$Preset = "release")
 
 $clt = if ($env:CUBECLT_ROOT) { $env:CUBECLT_ROOT } else { "C:\ST\STM32CubeCLT_1.21.0" }

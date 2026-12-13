@@ -85,7 +85,7 @@ def main():
                         print(f"FAIL: {name} differs after the round trip"); failures += 1
                 if "FIT id=1" not in str(z["report"]):
                     print("FAIL: report lines not saved"); failures += 1
-        if ser.written != b"shot 0.2 dump\r\n":
+        if ser.written != b"output data\r\nshot 0.2 dump\r\noutput table\r\n":
             print(f"FAIL: wrote {ser.written!r}"); failures += 1
         with open(csv_path, newline="") as fh:
             rows = list(csv.reader(fh))

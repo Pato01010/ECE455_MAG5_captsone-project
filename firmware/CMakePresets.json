@@ -22,11 +22,19 @@
       "displayName": "Release with the TCXO (HSE bypass)",
       "binaryDir": "${sourceDir}/build/tcxo",
       "cacheVariables": { "MAG_HSE_BYPASS": "ON" }
+    },
+    {
+      "name": "reve",
+      "inherits": "release",
+      "displayName": "Release for the Nucleo seated in acquisition rev E's mirrored sockets",
+      "binaryDir": "${sourceDir}/build/reve",
+      "cacheVariables": { "MAG_REV_E_SOCKETS": "ON" }
     }
   ],
   "buildPresets": [
     { "name": "release", "configurePreset": "release" },
     { "name": "debug", "configurePreset": "debug" },
-    { "name": "tcxo", "configurePreset": "tcxo" }
+    { "name": "tcxo", "configurePreset": "tcxo" },
+    { "name": "reve", "configurePreset": "reve" }
   ]
 }

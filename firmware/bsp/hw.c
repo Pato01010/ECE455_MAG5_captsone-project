@@ -481,9 +481,31 @@ void NMI_Handler(void)
 }
 
 /* No stack, no C: a fault may have come from a broken stack. Pins and addresses are checked below. */
-typedef char hardfault_pins_match_board_h[(GATE_PIN == 12u && TUNE_PIN == 10u && RLY_PIN == 2u) ? 1 : -1];
 typedef char hardfault_gpioc_bsrr[(GPIOC_BASE + 0x18u == 0x48000818u) ? 1 : -1];
 typedef char hardfault_gpiod_bsrr[(GPIOD_BASE + 0x18u == 0x48000C18u) ? 1 : -1];
+
+#if MAG_REV_E_SOCKETS
+typedef char hardfault_pins_match_board_h[(GATE_PIN == 2u && TUNE_PIN == 11u && RLY_PIN == 12u) ? 1 : -1];
+
+void __attribute__((naked)) HardFault_Handler(void)
+{
+    __asm volatile(
+        "ldr r0, =0x48000C18 \n"    /* GPIOD->BSRR */
+        "ldr r1, =0x00040000 \n"    /* reset PD2 (GATE_CMD on rev E's mirrored sockets): first */
+        "str r1, [r0]        \n"
+        "ldr r0, =0x48000818 \n"    /* GPIOC->BSRR */
+        "ldr r1, =0x08000000 \n"    /* reset PC11 (TUNE) */
+        "str r1, [r0]        \n"
+        "ldr r2, =200000     \n"    /* >= 1 ms at 170 MHz (3-4 cycles a turn), longer on HSI16 */
+        "1: subs r2, r2, #1  \n"
+        "bne 1b              \n"
+        "ldr r1, =0x10000000 \n"    /* reset PC12 (RLY_CMD), r0 still GPIOC->BSRR */
+        "str r1, [r0]        \n"
+        "2: b 2b             \n"    /* the watchdog resets the MCU */
+        ".ltorg              \n");  /* the constants, right here */
+}
+#else
+typedef char hardfault_pins_match_board_h[(GATE_PIN == 12u && TUNE_PIN == 10u && RLY_PIN == 2u) ? 1 : -1];
 
 void __attribute__((naked)) HardFault_Handler(void)
 {
@@ -500,3 +522,4 @@ void __attribute__((naked)) HardFault_Handler(void)
         "2: b 2b             \n"    /* the watchdog resets the MCU */
         ".ltorg              \n");  /* the constants, right here */
 }
+#endif

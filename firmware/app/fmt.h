@@ -12,6 +12,7 @@ typedef struct {
 
 void fmt_init(fmt_t *f, char *buf, uint32_t cap);
 void fmt_str(fmt_t *f, const char *s);
+void fmt_pad_to(fmt_t *f, uint32_t col);         /* spaces up to column col, always at least one */
 void fmt_u32(fmt_t *f, uint32_t v);
 void fmt_u32_pad(fmt_t *f, uint32_t v, int digits);  /* zero-padded to at least digits */
 void fmt_i32(fmt_t *f, int32_t v);

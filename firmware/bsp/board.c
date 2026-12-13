@@ -155,13 +155,21 @@ void board_gpio_init(void)
     pin_mode(XFER_PORT, XFER_PIN, 3u);
     pin_pull(CMP_PORT, CMP_PIN, 2u);                    /* pull-down: PB10 floats on a bare Nucleo */
     pin_af(CMP_PORT, CMP_PIN, CMP_AF);
-    pin_pull(PPS_PORT, PPS_PIN, 2u);                    /* pull-down: no GPS, no pulses */
+    pin_pull(PPS_PORT, PPS_PIN, 1u);                    /* pull-up, never down: see PPS_PORT in board.h */
     pin_af(PPS_PORT, PPS_PIN, PPS_AF);                  /* TIM2_CH2; hw_init() sets up the capture */
 
-#if MAG_N5_SHDN_PB7
-    control_output(GPIOB, 7u);                          /* rev C power board: -5 V_A on */
-    pin_high(GPIOB, 7u);
-#endif
+    pin_mode(SEAT_A_PORT, SEAT_A_PIN, 0u);              /* the seating check, see board.h */
+    pin_pull(SEAT_A_PORT, SEAT_A_PIN, 1u);
+    pin_mode(SEAT_B_PORT, SEAT_B_PIN, 0u);
+    pin_pull(SEAT_B_PORT, SEAT_B_PIN, 1u);
+}
+
+seating_t board_seating(void)
+{
+    const bool a = pin_read(SEAT_A_PORT, SEAT_A_PIN), b = pin_read(SEAT_B_PORT, SEAT_B_PIN);
+    if (!a && !b) return SEAT_REV_E_MIRROR;
+    if (a && b) return SEAT_STRAIGHT;
+    return SEAT_UNSURE;
 }
 
 void board_led(bool on)

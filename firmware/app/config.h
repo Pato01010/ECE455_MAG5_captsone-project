@@ -80,6 +80,13 @@
 #define FID_MIN_SNR         0.5
 #define RUN_GAP_US          1000000u /* default rest between shots of a run */
 #define RUN_GAP_MAX_US      3600000000u /* longest rest a run accepts (one hour) */
+/* B1, the blue USER button: idle, a press starts one shot with the last shot or run's t_pol and tuned;
+ * during a shot or a run it aborts. Until a shot or run is typed it uses BUTTON_TPOL_US, untuned (the
+ * receive path of HANDOFF item 75 is untuned). A press counts only after B1 has been released for
+ * BUTTON_REARM_US, so contact bounce cannot turn the starting press into an abort, or a release into
+ * a new shot; the press itself is acted on at once. */
+#define BUTTON_TPOL_US      3000000u
+#define BUTTON_REARM_US     50000u
 /* Shielded-proton gyromagnetic ratio over 2 pi (H2O, sphere, 25 C; CODATA 2018), Hz per uT.
  * The free-proton value 42.5775 Hz/uT in the README is 26 ppm higher: about 1.3 nT at 50 uT. */
 #define GAMMA_HZ_PER_UT     42.57638474
