@@ -1,0 +1,4 @@
+# BOM for simulations/frequency-estimation,Author: Grace Zongo,Consistent with BOM.xlsx (filled 2026-09-17); conflicts are flagged in Notes,
+RefDes,Value,Part number (real part),Model used in simulation,Voltage rating,Current rating,Power rating,Why that rating,Buy or sim-only,BOM.xlsx section,Notes / conflicts
+(none),-,-,numpy Monte Carlo,-,-,-,No circuit parts,Sim-only,-,
+HSE clock,TCXO +/-0.5 ppm (recommended),e.g. a 0.5 ppm TCXO for the STM32 HSE input,clock-error table,3.3 V,-,-,Every ppm of clock error is 0.05 nT at 50 uT; a 20 ppm crystal alone is 1 nT,Buy (RECOMMENDED ADDITION),MCU,HSI16 (+/-1 %) must never time the measurement: 500 nT error

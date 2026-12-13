@@ -1,0 +1,14 @@
+* PPM polarization switch-off  --  CLAMPED (non-adiabatic)
+* Netlist version. LTspice: File > Open, change filter to "All Files".
+.param Ipol=1
+.param Rlim={12/Ipol-3}
+V1  vdd 0   DC 12
+Rl  vdd a   {Rlim}
+L1  a   d   20m Rser=3 Cpar=100p
+S1  d   0   g 0 SWMOD
+Vg  g   0   PULSE(0 5 0 1u 1u 20m 100m)
+Dz  0   d   DZ
+.model SWMOD SW(Ron=0.05 Roff=10Meg Vt=2.5 Vh=0)
+.model DZ    D(BV=200 IBV=1m Rs=0.5)
+.tran 0 20.4m 19.95m 50n
+.end

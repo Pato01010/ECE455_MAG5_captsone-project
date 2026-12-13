@@ -1,0 +1,13 @@
+* PPM polarization switch-off  --  FREEWHEEL DIODE (adiabatic, failure case)
+.param Ipol=1
+.param Rlim={12/Ipol-3}
+V1  vdd 0   DC 12
+Rl  vdd a   {Rlim}
+L1  a   d   20m Rser=3 Cpar=100p
+S1  d   0   g 0 SWMOD
+Vg  g   0   PULSE(0 5 0 1u 1u 20m 100m)
+Dfw d   a   DFW
+.model SWMOD SW(Ron=0.05 Roff=10Meg Vt=2.5 Vh=0)
+.model DFW   D(Is=1n Rs=0.02)
+.tran 0 60m 19.95m 2u
+.end
