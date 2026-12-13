@@ -1,0 +1,20 @@
+Quantity,Digi-Key Part Number,Manufacturer Part Number,Manufacturer,Customer Reference,Description
+1,505-EVAL-INAMP-82RZ-ND,EVAL-INAMP-82RZ,Analog Devices Inc.,AMP1,In-amp evaluation board 8-SOIC (in-amp not included)
+2,505-AD8429BRZ-ND,AD8429BRZ,Analog Devices Inc.,"U1, one spare",Instrumentation amplifier 1 nV/rtHz AD8429 SOIC-8
+1,738-CSR1206FTR620CT-ND,CSR1206FTR620,Stackpole Electronics Inc,RG (AMP1 R1),Resistor 0.62 ohm 1% 1/2W 1206 (G = 9678)
+1,PB1062CT-ND,IM06GR,TE Connectivity Potter & Brumfield Relays,K1,Relay DPDT 2A 12VDC SMD (TE IM)
+2,2N3904FS-ND,2N3904BU,onsemi,"Q1,Q2",NPN transistor 40V 200mA TO-92
+12,1N4148FS-ND,1N4148,onsemi,"D1,D6,D8,D9,D12-D19",Diode switching 100V 200mA DO-35
+4,1N4007GOS-ND,1N4007G,onsemi,"D2,D3,D4,D5",Diode rectifier 1000V 1A axial
+1,1N5235BFSCT-ND,1N5235BTR,onsemi,D10,Zener diode 6.8V 500mW DO-35
+1,1N5245BFSCT-ND,1N5245BTR,onsemi,D11,Zener diode 15V 500mW DO-35
+1,1.5KE300CALFCT-ND,1.5KE300CA,Littelfuse Inc.,D7,TVS diode 300V bidirectional 1500W DO-201
+1,A130733CT-ND,CRGP2512F10K,TE Connectivity Passive Product,R26,Resistor 10k 2W 500V pulse-withstanding 2512
+2,10-ERJ-P08F47R0VCT-ND,ERJ-P08F47R0V,Panasonic Electronic Components,"R2,R5",Resistor 47 ohm 1% anti-surge 1206
+2,P10KBCCT-ND,ERA-8AEB103V,Panasonic Electronic Components,"R4,R13",Resistor 10.0k 0.1% 25ppm 1206
+1,S6.8KCACT-ND,RNMF14FTC6K80,Stackpole Electronics Inc,R27,Resistor 6.8k 1% 1/4W axial
+2,S100KCACT-ND,RNMF14FTC100K,Stackpole Electronics Inc,"R28,R31",Resistor 100k 1% 1/4W axial
+2,S10KCACT-ND,RNMF14FTC10K0,Stackpole Electronics Inc,"R29,R30",Resistor 10k 1% 1/4W axial
+1,S330CACT-ND,RNMF14FTC330R,Stackpole Electronics Inc,R_AA,Resistor 330 ohm 1% 1/4W axial (anti-alias)
+1,399-4389-ND,C330C105K5R5TA,KEMET,C34,Capacitor 1uF 50V X7R radial
+1,495-1150-ND,B32520C1154J000,TDK,C_AA,Capacitor 150nF 5% 100V polyester film radial (anti-alias)
