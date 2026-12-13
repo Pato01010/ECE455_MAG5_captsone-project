@@ -1,0 +1,96 @@
+{
+  "former": {
+    "non_manifold_edges": 0,
+    "volume_cm3": 95.373,
+    "bbox_mm": [
+      -37.75,
+      37.75,
+      -38.491,
+      38.491,
+      0.0,
+      142.0
+    ],
+    "triangles": 10184,
+    "volume_revolved_before_cuts_cm3": 95.536
+  },
+  "end_plate": {
+    "non_manifold_edges": 0,
+    "volume_cm3": 114.835,
+    "bbox_mm": [
+      -76.0,
+      76.0,
+      -60.0,
+      60.0,
+      0.0,
+      10.0
+    ],
+    "triangles": 8638
+  },
+  "former_sections": {
+    "tube_below_flange_A": {
+      "z": 4.0,
+      "r_min_max": [
+        31.925,
+        34.925
+      ]
+    },
+    "flange_A_rim": {
+      "z": 12.0,
+      "r_min_max": [
+        31.925,
+        38.5
+      ]
+    },
+    "winding_zone": {
+      "z": 53.75,
+      "r_min_max": [
+        31.925,
+        34.925
+      ]
+    },
+    "flange_B_rim": {
+      "z": 99.075,
+      "r_min_max": [
+        31.925,
+        38.5
+      ]
+    },
+    "spigot": {
+      "z": 132.0,
+      "r_min_max": [
+        31.925,
+        34.925
+      ]
+    }
+  },
+  "winding": {
+    "flange_faces_apart_at_tube_mm": 81.5,
+    "flange_faces_apart_at_top_layer_mm": 84.66,
+    "winding_outer_radius_mm": 38.085,
+    "gap_between_windings_mm": 3.83,
+    "flange_rim_above_winding_mm": 0.415,
+    "flat_above_winding_mm": -0.335,
+    "gap_between_flats_mm": 4.5
+  },
+  "bottle": {
+    "bore_mm": 63.85,
+    "radial_clearance_mm": 0.925,
+    "length_between_bosses_mm": 134.0,
+    "axial_play_mm": 2.0,
+    "boss_radial_clearance_mm": 0.325
+  },
+  "assembly_overlaps_cm3": {
+    "former_L_x_former_R": 0.0,
+    "winding_L_x_former_R": 0.0,
+    "winding_L_x_winding_R": 0.0,
+    "bottle_resting_on_bore_x_former": 0.0,
+    "rods_x_formers": 0.0,
+    "plates_x_formers": 0.0,
+    "plates_x_bottles": 0.0
+  },
+  "assembly_size_mm": [
+    155.5,
+    120.0,
+    154.02
+  ]
+}
