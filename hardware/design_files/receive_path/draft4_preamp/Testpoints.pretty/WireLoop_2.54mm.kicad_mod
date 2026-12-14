@@ -1,0 +1,51 @@
+(footprint "WireLoop_2.54mm"
+	(layer "F.Cu")
+	(attr through_hole exclude_from_pos_files exclude_from_bom)
+	(property "Reference" "REF**"
+		(at 0 -2 0)
+		(layer "F.SilkS")
+		(uuid "b461eca7-bbd9-4e4a-b65d-b3d91537fd1d")
+		(effects
+			(font
+				(size .8 .8)
+				(thickness .12)
+			)
+		)
+	)
+	(property "Value" "WireLoop_2.54mm"
+		(at 0 2 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "9fad9be2-f3f2-4cd4-978a-939e2bea9b74")
+		(effects
+			(font
+				(size 1.0 1.0)
+			)
+		)
+	)
+	(pad "1" thru_hole circle
+		(at 0 0 0)
+		(size 1.5 1.5)
+		(drill .8)
+		(layers "*.Cu" "*.Mask")
+		(uuid "ed0f0676-0d67-48a9-9655-df26079f6210")
+	)
+	(pad "1" thru_hole circle
+		(at 2.54 0 0)
+		(size 1.5 1.5)
+		(drill .8)
+		(layers "*.Cu" "*.Mask")
+		(uuid "6fdbc5db-1dc5-409d-9330-e07b97eb947c")
+	)
+	(fp_rect
+		(start -1.05 -1.05)
+		(end 3.59 1.05)
+		(stroke
+			(width .05)
+			(type default)
+		)
+		(fill none)
+		(layer "F.CrtYd")
+		(uuid "6c016d07-464d-4ebb-9af1-77ac2ac37fe4")
+	)
+)
