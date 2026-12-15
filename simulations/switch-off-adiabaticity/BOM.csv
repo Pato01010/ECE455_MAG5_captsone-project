@@ -1,3 +1,0 @@
-# BOM for simulations/switch-off-adiabaticity,Author: Grace Zongo,Consistent with BOM.xlsx (filled 2026-09-17); conflicts are flagged in Notes,
-RefDes,Value,Part number (real part),Model used in simulation,Voltage rating,Current rating,Power rating,Why that rating,Buy or sim-only,BOM.xlsx section,Notes / conflicts
-(none),-,-,Bloch equation in numpy; reads coil current from polarizaiton-switch runs,-,-,-,No circuit parts,Sim-only,-,"Coil constant 17.3 mT/A is PROVISIONAL: computed by the sensor team, not measured"
