@@ -14,15 +14,15 @@ band-pass filtering on one 80 x 60 mm PCB.
 
 | Path | What it is | Open with |
 |---|---|---|
-| `hardware/design_files/receive_path/draft4_preamp/Draft4_Revised_Preamp.kicad_pro` | KiCad project (saved November 2026 revision). Open this, not the .sch/.pcb directly | KiCad 10.0 |
+| `hardware/design_files/receive_path/updated_amplifier/Draft4_Revised_Preamp.kicad_pro` | KiCad project (saved November 2026 revision). Open this, not the .sch/.pcb directly | KiCad 10.0 |
 | same folder: `.kicad_sch`, `.kicad_pcb` | Schematic (OPA4227 quad op-amp, 4 stages, 14 test points) and 2-layer PCB | KiCad |
 | same folder: `Amplifier.kicad_sym`, `Testpoints.*`, `*-lib-table` | Project-local libraries. Keep them next to the project | (loaded automatically) |
-| `hardware/gerber_files/draft4_preamp_gerber.zip` | Fabrication files, 80 x 60 mm, exported 16 Nov 2026 (KiCad 10.0.6) | Any fab |
-| `LTSpice Simulations/draft4_preamp/Draft4_Revised_Preamp.asc` | **Main simulation** of the revised design | LTspice 24 |
-| `LTSpice Simulations/draft4_preamp/Draft4_Original_Updated.asc` | Previous version (R2 = 99k, R3 = 1k) for comparison | LTspice |
-| `LTSpice Simulations/draft4_preamp/OPAx227.LIB` | TI OPAx227 model. Must stay beside the .asc | |
-| `simulations/draft4_preamp/` | ngspice netlists and run scripts, `asc2net.py`, `results/` (summary.csv, AC, noise, transient) | ngspice 42, Python 3 |
-| `Media/draft4_preamp/` | Plots, PCB render and KiCad / LTspice screenshots used in the build guide | |
+| `hardware/gerber_files/updated_amplifier_gerber.zip` | Fabrication files, 80 x 60 mm, exported 16 Nov 2026 (KiCad 10.0.6) | Any fab |
+| `LTSpice Simulations/updated_amplifier/Draft4_Revised_Preamp.asc` | **Main simulation** of the revised design | LTspice 24 |
+| `LTSpice Simulations/updated_amplifier/Draft4_Original_Updated.asc` | Previous version (R2 = 99k, R3 = 1k) for comparison | LTspice |
+| `LTSpice Simulations/updated_amplifier/OPAx227.LIB` | TI OPAx227 model. Must stay beside the .asc | |
+| `simulations/updated_amplifier/` | ngspice netlists and run scripts, `asc2net.py`, `results/` (summary.csv, AC, noise, transient) | ngspice 42, Python 3 |
+| `Media/updated_amplifier/` | Plots, PCB render and KiCad / LTspice screenshots used in the build guide | |
 
 ## Circuit in one line per stage
 
@@ -41,19 +41,19 @@ TP8 -5V, TP9 3V3, TP10-13 GND, TP14 GND loop for the scope ground clip.
 ## How to run the simulation (LTspice)
 
 1. Install LTspice (free, analog.com/ltspice).
-2. Open `LTSpice Simulations/draft4_preamp/Draft4_Revised_Preamp.asc`. `OPAx227.LIB` must be in the same folder.
+2. Open `LTSpice Simulations/updated_amplifier/Draft4_Revised_Preamp.asc`. `OPAx227.LIB` must be in the same folder.
 3. Press Run. The file runs `.tran 600m` and `.step param Cfb list 1f 1n` (two traces per probe).
 4. Click on nets `stage1`, `stage2`, `stage3`, `ADC_IN` to plot them.
 5. Measurements are in View > SPICE Error Log (Ctrl+L): Vmin/Vmax of ADC_IN, VpeakEarly/Mid/Late of stage3.
 6. For a Bode plot: change V1 to `AC 1`, replace the `.tran` line with `.ac dec 200 10 1Meg`, rerun.
 
 Expected (LTspice 24.1.10, Cfb = 1 nF): ADC_IN 0.71 V to 2.59 V around 1.65 V; stage3 peak 0.92 / 0.79 / 0.74 V
-(early / mid / late windows). AC: peak gain 112.6 dB at 2.399 kHz. Screenshots are in `Media/draft4_preamp/`.
+(early / mid / late windows). AC: peak gain 112.6 dB at 2.399 kHz. Screenshots are in `Media/updated_amplifier/`.
 
 ## How to run the simulation (ngspice, no GUI)
 
 ```
-cd simulations/draft4_preamp
+cd simulations/updated_amplifier
 cp spiceinit .spiceinit        # enables PSpice compatibility for the TI model
 ngspice -b run_ac_noise.cir    # operating point, AC, noise
 ngspice -b run_transient.cir   # 600 ms transient, writes tr_rev.txt
