@@ -1,0 +1,63 @@
+* n_rev_1n
+.include OPAx227.LIB
+.param Cfb=1n
+C1 Input 0 140n
+C3 stage2 N001 10n
+C5 N002 stage2 1u
+R1 N003 N004 16.9
+R2 stage1 pre_fb 9.9k
+R11 stage2 N005 68k
+R4 N001 0 820
+R5 N001 N006 3.3k
+R7 N007 0 1k
+R8 stage3 N007 15k
+R3 pre_fb 0 100
+L1 Input N003 31.6m
+V1 N004 0 DC 0 AC 1 SINE(0 2.4u 2400 0 2)
+XU5 Input pre_fb 5V -5V stage1 OPAx227
+V2 5V 0 5
+V3 0 -5V 5
+C2 N006 stage1 1u
+XU1 0 N005 5V -5V stage2 OPAx227
+C4 N005 N001 10n
+XU2 N002 N007 5V -5V stage3 OPAx227
+R6 N002 0 1Meg
+C6 stage3 N007 100p
+C7 N008 stage3 1u
+R9 ADC_IN N008 1k
+R10 N009 N010 10K
+R12 N009 0 10k
+R13 N008 N011 10k
+C8 ADC_IN 0 10n
+V4 N010 0 3.3V
+XU3 N009 N011 5V -5V N011 OPAx227
+Cb1 5V 0 100n
+Cb2 -5V 0 100n
+Cb3 5V 0 100n
+Cb4 -5V 0 100n
+Cb5 5V 0 100n
+Cb6 -5V 0 100n
+Cb7 5V 0 100n
+Cb8 -5V 0 100n
+Cb9 5V 0 10u
+Cb10 -5V 0 10u
+Cpre stage1 pre_fb {Cfb}
+.control
+op
+print v(Input) v(stage1) v(stage2) v(stage3) v(ADC_IN)
+ac dec 200 10 1e6
+meas ac pk MAX vdb(ADC_IN)
+meas ac f3lo WHEN vdb(ADC_IN)=pk-3 RISE=1
+meas ac f3hi WHEN vdb(ADC_IN)=pk-3 FALL=1
+meas ac g1 FIND vdb(stage1) AT=2400
+meas ac g1hf FIND vdb(stage1) AT=50000
+wrdata ac_rev_1n.txt vdb(Input) vdb(stage1) vdb(stage2) vdb(stage3) vdb(ADC_IN)
+noise v(ADC_IN) V1 dec 100 100 100k
+setplot noise1
+wrdata noise_rev_1n.txt onoise_spectrum inoise_spectrum
+noise v(ADC_IN) V1 lin 400 1000 5000 1
+setplot noise3
+print onoise_total inoise_total
+
+.endc
+.end

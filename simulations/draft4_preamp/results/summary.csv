@@ -1,0 +1,7 @@
+case,coil_L,coil_R,C1_tank,R2,R3,Cfb,gain_2400Hz_dB,peak_Hz,minus3dB_band_Hz,out_noise_1to5kHz_mVrms,notes
+Revised (Draft4_Revised_Preamp.asc),31.6mH,16.9ohm,140nF,9.9k,100,1nF,112.6,2399,2371-2427,7.79,baseline design; 2.4uV in -> 1.02 Vpk at ADC
+Revised,31.6mH,16.9ohm,140nF,9.9k,100,~0 (1fF),112.7,2399,2371-2427,7.93,
+Original (Draft4_Original_Updated.asc),31.6mH,16.9ohm,140nF,99k,1k,1nF,107.5,2399,2371-2427,4.43,1nF across 99k puts a pole at 1.6 kHz -> loses 5.2 dB
+Original,31.6mH,16.9ohm,140nF,99k,1k,~0 (1fF),112.7,2399,2371-2427,8.09,
+Built head,38.4mH,20.2ohm,140nF,9.9k,100,1nF,96.7,2174,,, tank detuned to 2.17 kHz; only 101.2 dB at 2.3 kHz
+Built head retuned,38.4mH,20.2ohm,125nF,9.9k,100,1nF,103.9,2298,,,112.1 dB at 2.3 kHz (Madison field)

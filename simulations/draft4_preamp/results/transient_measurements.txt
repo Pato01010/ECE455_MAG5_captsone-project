@@ -1,0 +1,7 @@
+ngspice 42, OPAx227 TI model (Final 1.4), .tran 5u 600m, source SINE(0 2.4u 2400 0 2), Cfb = 1 nF
+V(ADC_IN) min/max (100-600 ms): 0.806 V / 2.494 V   (centred on 1.65 V, inside 0-3.3 V)
+V(stage3) peak  0-50 ms : 0.970 V
+V(stage3) peak 90-120 ms: 0.840 V
+V(stage3) peak 120-150 ms: 0.789 V  (decay follows the source's theta = 2 /s envelope)
+Peak at 100-120 ms: Input 54.4 uV, Stage1 5.10 mV, Stage2 53.9 mV
+DC operating point: Stage1 -0.26 mV, Stage2 -2.5 uV, Stage3 -40 mV (R6 1 MOhm x op-amp bias current), ADC_IN 1.650 V
